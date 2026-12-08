@@ -1,0 +1,28 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.23.0/.schema/devbox.schema.json",
+  "packages": [
+    "python@3.12",
+    "uv@latest",
+    "nodejs@24",
+    "pnpm@latest",
+    "rustup@latest",
+    "git@latest",
+    "gh@latest",
+    "jq@latest",
+    "ripgrep@latest",
+    "ffmpeg@latest",
+    "yt-dlp@latest",
+    "whisper-cpp@latest",
+    "gitleaks@latest",
+    "pre-commit@latest"
+  ],
+  "shell": {
+    "init_hook": [
+      "export RUSTUP_HOME=$DEVBOX_PROJECT_ROOT/.toolchain/rustup",
+      "export CARGO_HOME=$DEVBOX_PROJECT_ROOT/.toolchain/cargo",
+      "export PATH=$CARGO_HOME/bin:$PATH",
+      "export PNPM_HOME=$DEVBOX_PROJECT_ROOT/.toolchain/pnpm",
+      "export UV_CACHE_DIR=$DEVBOX_PROJECT_ROOT/.toolchain/uv-cache"
+    ]
+  }
+}

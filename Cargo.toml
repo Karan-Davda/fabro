@@ -1,0 +1,12 @@
+[workspace]
+members = [
+    "crates/fabro-core",
+    "crates/fabro-store",
+    "crates/fabro-orchestrator",
+    "crates/fabro-server",
+    "crates/fabro-slack",
+    "crates/fabro-platforms",
+    "crates/fabro-adapters",
+    "crates/fabro-voice",
+]
+resolver = "2"
