@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # gitleaks needs full history
+
+      - uses: jetify-com/devbox-install-action@v0.16.0
+        with:
+          enable-cache: "true"
+
+      - name: cargo fmt
+        run: devbox run -- cargo fmt --check
+
+      - name: cargo clippy
+        run: devbox run -- cargo clippy -- -D warnings
+
+      - name: cargo test
+        run: devbox run -- cargo test
+
+      - name: dashboard install
+        run: devbox run -- pnpm --dir apps/dashboard install --frozen-lockfile
+
+      - name: dashboard lint
+        run: devbox run -- pnpm --dir apps/dashboard run lint
+
+      - name: dashboard test
+        run: devbox run -- pnpm --dir apps/dashboard test
+
+      - name: gitleaks
+        run: devbox run -- gitleaks git .
