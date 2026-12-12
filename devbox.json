@@ -14,7 +14,8 @@
     "yt-dlp@latest",
     "whisper-cpp@latest",
     "gitleaks@latest",
-    "pre-commit@latest"
+    "pre-commit@latest",
+    "sqlx-cli@latest"
   ],
   "shell": {
     "init_hook": [
