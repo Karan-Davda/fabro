@@ -2,11 +2,31 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
   ci:
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER:     fabro
+          POSTGRES_PASSWORD: fabro
+          POSTGRES_DB:       fabro
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    env:
+      DATABASE_URL: postgres://fabro:fabro@localhost:5432/fabro
+
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,6 +35,9 @@ jobs:
       - uses: jetify-com/devbox-install-action@v0.16.0
         with:
           enable-cache: "true"
+
+      - name: migrate
+        run: devbox run -- sqlx migrate run
 
       - name: cargo fmt
         run: devbox run -- cargo fmt --check
