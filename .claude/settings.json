@@ -19,7 +19,9 @@
             "Bash(curl *)",
             "Bash(cargo install *)",
             "Bash(git push --force *)",
-            "Bash(rm -rf *)"
+            "Bash(rm -rf *)",
+            "Read(~/.config/fabro/**)",
+            "Bash(cat ~/.config/fabro*)"
         ]
     },
     "hooks": {
