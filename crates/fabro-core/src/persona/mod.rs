@@ -3,8 +3,8 @@ pub mod types;
 
 pub use error::PersonaError;
 pub use types::{
-    AgentConfig, AgentId, AuthorityLevel, BriefingConfig, PersonaConfig, PersonalityConfig,
-    VoiceConfig,
+    AgentConfig, AgentId, AuthorityLevel, BriefingConfig, Capability, PersonaConfig,
+    PersonalityConfig, VoiceConfig,
 };
 
 /// Parse and validate a persona config from a YAML string.
@@ -27,22 +27,14 @@ pub fn load(path: &std::path::Path) -> Result<PersonaConfig, PersonaError> {
 mod tests {
     use super::*;
 
-    /// The committed example file must load and pass validation.
-    #[test]
-    fn example_file_loads() {
-        let path = std::path::Path::new("../../config/persona.example.yaml");
-        load(path).expect("persona.example.yaml should load and validate without errors");
-    }
-
-    /// Changing display_name must leave the agent's map key (stable ID) unchanged.
-    #[test]
-    fn rename_does_not_change_id() {
-        let yaml = r#"
+    // Minimal single-agent YAML block used by several tests (head authority).
+    const JARVIS_YAML: &str = r#"
 agents:
   jarvis:
     display_name: Jarvis
     role: Founder, CEO, CTO
     authority: head
+    capabilities: []
     personality:
       tone: direct
       verbosity: low
@@ -54,15 +46,83 @@ agents:
       emotion: 0.4
     briefing: null
 "#;
-        let mut config = from_str(yaml).unwrap();
+
+    /// The committed example file must load and pass validation.
+    #[test]
+    fn example_file_loads() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let path = root.join("../../config/persona.example.yaml");
+        load(&path).expect("persona.example.yaml should load and validate without errors");
+    }
+
+    /// Parsing the same YAML with only the display_name changed produces configs
+    /// with identical agent IDs, proving that the YAML map key — not the
+    /// display_name — is what persists.
+    #[test]
+    fn rename_does_not_change_id() {
+        let yaml_v2 = JARVIS_YAML.replace("display_name: Jarvis", "display_name: ARIA");
+
+        let config_v1 = from_str(JARVIS_YAML).unwrap();
+        let config_v2 = from_str(&yaml_v2).unwrap();
+
+        // Both parses yield the same set of agent IDs.
+        let ids_v1: Vec<_> = config_v1.agents.keys().collect();
+        let ids_v2: Vec<_> = config_v2.agents.keys().collect();
+        assert_eq!(
+            ids_v1, ids_v2,
+            "agent IDs must not change when display_name is renamed"
+        );
+
+        // Lookup by the original ID works in the renamed config.
         let id = AgentId("jarvis".to_owned());
-        assert_eq!(config.agents[&id].display_name, "Jarvis");
+        assert_eq!(config_v1.agents[&id].display_name, "Jarvis");
+        assert_eq!(config_v2.agents[&id].display_name, "ARIA");
+    }
 
-        config.agents.get_mut(&id).unwrap().display_name = "ARIA".to_owned();
-
-        // The map key (stable ID) is unchanged after the rename.
-        assert!(config.agents.contains_key(&id));
-        assert_eq!(config.agents[&id].display_name, "ARIA");
+    /// serde_yaml_ng silently keeps the last value when a YAML map has duplicate
+    /// keys — it does not error on its own. The `deserialize_agents` visitor in
+    /// `PersonaConfig` enforces uniqueness by checking the map before inserting
+    /// each key and returning a serde error if the key already exists.
+    #[test]
+    fn duplicate_id_rejected() {
+        let yaml = r#"
+agents:
+  jarvis:
+    display_name: Jarvis
+    role: Founder, CEO, CTO
+    authority: head
+    capabilities: []
+    personality:
+      tone: direct
+      verbosity: low
+      style_skill: null
+    voice:
+      engine: voicestudio
+      reference_clip: null
+      speed: 1.0
+      emotion: 0.4
+    briefing: null
+  jarvis:
+    display_name: Duplicate
+    role: Duplicate Head
+    authority: head
+    capabilities: []
+    personality:
+      tone: direct
+      verbosity: low
+      style_skill: null
+    voice:
+      engine: voicestudio
+      reference_clip: null
+      speed: 1.0
+      emotion: 0.4
+    briefing: null
+"#;
+        let result = from_str(yaml);
+        assert!(
+            matches!(result, Err(PersonaError::Parse(_))),
+            "expected Parse error for duplicate agent id, got {result:?}"
+        );
     }
 
     /// A config with no head agent must be rejected with the right count.
@@ -74,6 +134,7 @@ agents:
     display_name: Atlas
     role: Head of Research
     authority: l0_read
+    capabilities: []
     personality:
       tone: precise
       verbosity: medium
@@ -101,6 +162,7 @@ agents:
     display_name: Jarvis
     role: Founder, CEO, CTO
     authority: head
+    capabilities: []
     personality:
       tone: direct
       verbosity: low
@@ -115,6 +177,7 @@ agents:
     display_name: Jarvis2
     role: Duplicate Head
     authority: head
+    capabilities: []
     personality:
       tone: direct
       verbosity: low
@@ -136,12 +199,24 @@ agents:
     /// An unknown authority value must produce a parse error, not a panic.
     #[test]
     fn unknown_authority_rejected() {
+        let yaml = JARVIS_YAML.replace("authority: head", "authority: wizard");
+        let result = from_str(&yaml);
+        assert!(
+            matches!(result, Err(PersonaError::Parse(_))),
+            "expected Parse error for unknown authority level, got {result:?}"
+        );
+    }
+
+    /// An ID that starts with a digit must be rejected.
+    #[test]
+    fn invalid_id_rejected() {
         let yaml = r#"
 agents:
-  jarvis:
+  1jarvis:
     display_name: Jarvis
     role: Founder, CEO, CTO
-    authority: wizard
+    authority: head
+    capabilities: []
     personality:
       tone: direct
       verbosity: low
@@ -155,8 +230,8 @@ agents:
 "#;
         let result = from_str(yaml);
         assert!(
-            matches!(result, Err(PersonaError::Parse(_))),
-            "expected Parse error for unknown authority level, got {result:?}"
+            matches!(result, Err(PersonaError::InvalidId(ref s)) if s == "1jarvis"),
+            "expected InvalidId(\"1jarvis\"), got {result:?}"
         );
     }
 }
